@@ -36,7 +36,7 @@
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500&family=Caveat:wght@400;500&display=swap" /></noscript>
   <link rel="preload" as="image" href="photos/landing-hero-1600.webp" />
 
-  <link rel="stylesheet" href="style.css?v=79" />
+  <link rel="stylesheet" href="style.css?v=80" />
 
   <!-- Structured data — local business -->
   <script type="application/ld+json">
@@ -132,9 +132,6 @@
     </button>
     <nav class="drawer-nav" aria-label="Sections">
       <div class="dn-group">
-        <a data-go="map">The House</a>
-      </div>
-      <div class="dn-group">
         <a data-go="garden">Oath Garden</a>
         <a data-go="studio">Oath Studio</a>
       </div>
@@ -165,7 +162,6 @@
   <nav class="frame dotnav" id="dotnav" aria-label="Sections">
     <button data-go="arrival"    data-label="Arrival"></button>
     <button data-go="calendar"   data-label="Upcoming Events"></button>
-    <button data-go="map"        data-label="The House"></button>
     <button data-go="garden"     data-label="Oath Garden"></button>
     <button data-go="studio"     data-label="Oath Studio"></button>
   </nav>
@@ -242,69 +238,6 @@
           <div class="j-time">All week</div>
         </article>
 
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ 01 · THE HOUSE MAP ═══ -->
-  <section id="map">
-    <span class="chapter-no">01 — The House</span>
-    <div class="wrap">
-      <div class="map-head" data-reveal>
-        <p class="label">The Building</p>
-        <span class="dots" aria-hidden="true"><i></i><i></i></span>
-        <h2 class="display">One house, two floors — a vertical world of gathering and stillness. Step in and move between them.</h2>
-      </div>
-
-      <div class="tower-wrap" data-reveal>
-        <!-- the interactive 2-floor building -->
-        <div class="tower" id="tower" tabindex="0" aria-label="Oath House — two floors. Scroll, drag or use arrow keys to move between floors.">
-          <div class="tower-stage" id="towerStage">
-            <article class="floor" data-floor="1" data-go="studio">
-              <div class="floor-card">
-                <div class="floor-media fm-studio" aria-hidden="true"></div>
-                <div class="floor-text">
-                  <span class="floor-no">Floor 02</span>
-                  <h3 class="floor-name"><img class="fn-dark" src="logos/oath-studio-wordmark-dark.png" alt="Oath Studio" /><img class="fn-light" src="logos/oath-studio-wordmark-light.png" alt="" aria-hidden="true" /></h3>
-                  <p class="floor-fn">Wellness · The Ritual of Returning</p>
-                  <p class="floor-desc">Concrete, linen and breath — where the body returns to itself.</p>
-                  <span class="floor-enter">Enter the floor <i></i></span>
-                </div>
-              </div>
-            </article>
-            <article class="floor" data-floor="0" data-go="garden">
-              <div class="floor-card">
-                <div class="floor-media fm-garden" aria-hidden="true"></div>
-                <div class="floor-text">
-                  <span class="floor-no">Floor 01 · Ground</span>
-                  <h3 class="floor-name"><img class="fn-dark" src="logos/oath-garden-wordmark-dark.png" alt="Oath Garden" /><img class="fn-light" src="logos/oath-garden-wordmark-light.png" alt="" aria-hidden="true" /></h3>
-                  <p class="floor-fn">The Kitchen &amp; Garden · The Ritual of Gathering</p>
-                  <p class="floor-desc">Coffee, natural wine and the long table — where the day begins.</p>
-                  <span class="floor-enter">Enter the floor <i></i></span>
-                </div>
-              </div>
-            </article>
-          </div>
-          <span class="tower-ground" aria-hidden="true"></span>
-          <span class="tower-hint" aria-hidden="true">Scroll to move between floors</span>
-        </div>
-
-        <!-- building name + floor selector -->
-        <aside class="tower-side">
-          <div class="tower-name">
-            <img class="tn-mark" src="logos/oath-mark-dark.png" alt="" aria-hidden="true" />
-            <span class="tn-text">Oath House</span>
-            <small>Vientiane · Est. 2026</small>
-          </div>
-          <nav class="tower-index" id="towerIndex" aria-label="Floors">
-            <button data-floor="1"><b>02</b><span>Oath Studio</span><em>Wellness</em></button>
-            <button data-floor="0"><b>01</b><span>Oath Garden</span><em>Garden</em></button>
-          </nav>
-          <div class="tower-arrows" aria-hidden="true">
-            <button id="towerUp" aria-label="Up a floor"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <button id="towerDown" aria-label="Down a floor"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          </div>
-        </aside>
       </div>
     </div>
   </section>
@@ -750,7 +683,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="main.js?v=79"></script>
-  <script src="oath-live.js?v=79"></script>
+  <script src="main.js?v=80"></script>
+  <script src="oath-live.js?v=80"></script>
 </body>
 </html>
