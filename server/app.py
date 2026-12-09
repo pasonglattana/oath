@@ -17,7 +17,7 @@ First run creates server/oath.db (seeded with the current site content) and
 server/config.json (holds the admin password hash + a session secret).
 Default admin password: oathhouse  — change it from the admin Settings panel.
 """
-import os, io, json, sqlite3, hashlib, hmac, base64, secrets, time, mimetypes, threading
+import os, io, re, json, sqlite3, hashlib, hmac, base64, secrets, time, mimetypes, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlparse, parse_qs
@@ -592,6 +592,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- public content --
     def api_content(self):
+        self.send_json(self.content_payload())
+
+    def content_payload(self):
         c = db()
         ev = [row_to_obj(r) for r in c.execute("SELECT * FROM events WHERE published=1 ORDER BY sort, id")]
         ex = [row_to_obj(r) for r in c.execute("SELECT * FROM experiences WHERE published=1 ORDER BY sort, id")]
@@ -604,8 +607,44 @@ class Handler(BaseHTTPRequestHandler):
         hr = [row_to_obj(r) for r in c.execute("SELECT * FROM hours WHERE published=1 ORDER BY sort, id")]
         song = c.execute("SELECT title, artist, src FROM music WHERE active=1 AND src!='' ORDER BY sort, id LIMIT 1").fetchone()
         c.close()
-        self.send_json({"events": ev, "experiences": ex, "stories": st, "media": md, "media_caps": mcaps, "hours": hr,
-                        "music": (row_to_obj(song) if song else None)})
+        return {"events": ev, "experiences": ex, "stories": st, "media": md, "media_caps": mcaps, "hours": hr,
+                "music": (row_to_obj(song) if song else None)}
+
+    def send_home(self, target):
+        """The homepage, with its content already inside it. Saves phones a whole
+        extra request before photos can start loading, and lets the hero photo be
+        fetched straight from the first response."""
+        with open(target, encoding="utf-8") as f:
+            html = f.read()
+        try:
+            data = self.content_payload()
+            hero = (data.get("media") or {}).get("hero") or ""
+            if hero.startswith("uploads/") and Image is not None:
+                sizes = "(max-width: 800px) 65vw, 100vw"
+                srcset = ", ".join(f"{hero}?w={w} {w}w" for w in (640, 960, 1600))
+                html = html.replace('<link rel="preload" as="image" href="photos/landing-hero-1600.webp" />',
+                    f'<link rel="preload" as="image" href="{hero}?w=1600" imagesrcset="{srcset}" imagesizes="{sizes}" />')
+                def swap(m):
+                    tag = re.sub(r'\ssrc="[^"]*"', f' src="{hero}?w=1600"', m.group(0), count=1)
+                    tag = re.sub(r'\ssrcset="[^"]*"', f' srcset="{srcset}"', tag, count=1)
+                    return re.sub(r'\ssizes="[^"]*"', f' sizes="{sizes}"', tag, count=1)
+                html = re.sub(r'<img class="arrival-photo"[^>]*>', swap, html, count=1)
+            boot = json.dumps(data).replace("</", "<\\/")
+            html = html.replace("</head>", f"<script>window.OATH_BOOT={boot};</script>\n</head>", 1)
+        except Exception as e:
+            print("  (homepage served without inlined content:", e, ")")
+        body = html.encode("utf-8")
+        etag = '"' + hashlib.md5(body).hexdigest() + '"'
+        if etag in (self.headers.get("If-None-Match") or "").replace("W/", ""):
+            self.send_response(304); self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache"); self.end_headers(); return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
 
     # -- instructors (for the Our Instructors page) --
     def api_instructors(self):
@@ -704,6 +743,8 @@ class Handler(BaseHTTPRequestHandler):
             target = os.path.join(target, "index.html")
         if not target or not os.path.isfile(target):
             return self.send_json({"error":"not found"}, 404)
+        if target == os.path.join(ROOT, "index.html"):
+            return self.send_home(target)
         self.send_file(target)
 
     def cache_policy(self, target):
@@ -747,6 +788,7 @@ def safe_join(base, rel):
 
 
 class Server(ThreadingHTTPServer):
+    request_queue_size = 128           # default is 5: bursts from one page load overflowed it
     allow_reuse_address = True
     daemon_threads = True
 

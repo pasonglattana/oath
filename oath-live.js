@@ -13,12 +13,14 @@
     return url + '?w=' + ([320, 640, 960, 1600].find(w => w >= need) || 1600);
   };
 
-  let content;
-  try {
-    const r = await fetch('/api/content', { credentials: 'same-origin' });
-    if (!r.ok) return;
-    content = await r.json();
-  } catch (e) { return; }            // no backend → keep static content
+  let content = window.OATH_BOOT;      // the server inlines this into the page (no extra request)
+  if (!content) {
+    try {
+      const r = await fetch('/api/content', { credentials: 'same-origin' });
+      if (!r.ok) return;
+      content = await r.json();
+    } catch (e) { return; }          // no backend → keep static content
+  }
   if (!content) return;
 
   window.OATH_CONTENT = content;
@@ -96,6 +98,8 @@
     document.querySelectorAll('[data-media]').forEach((node) => {
       const raw = media[node.dataset.media];
       if (!raw) return;
+      // the server already put the hero photo in the page: don't fetch it twice
+      if (node.tagName === 'IMG' && (node.getAttribute('src') || '').indexOf(raw) === 0) return;
       const box = (node.tagName === 'IMG' ? node.parentElement || node : node).getBoundingClientRect().width;
       const url = sized(raw, node.dataset.media === 'hero' ? window.innerWidth : (box || window.innerWidth));
       if (node.tagName === 'IMG') { node.removeAttribute('srcset'); node.src = url; }

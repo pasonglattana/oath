@@ -36,7 +36,7 @@
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500&family=Caveat:wght@400;500&display=swap" /></noscript>
   <link rel="preload" as="image" href="photos/landing-hero-1600.webp" />
 
-  <link rel="stylesheet" href="style.css?v=83" />
+  <link rel="stylesheet" href="style.css?v=84" />
 
   <!-- Structured data — local business -->
   <script type="application/ld+json">
@@ -69,8 +69,8 @@
           for (var i = 0; i < els.length; i++) els[i].style.opacity = '1';
         } catch (e) {}
       }
-      // if scripts haven't finished after 5s, show the page anyway
-      setTimeout(function () { if (document.body && document.body.classList.contains('is-loading')) reveal(); }, 5000);
+      // if scripts haven't finished after 1.8s (slow mobile network), show the page anyway
+      setTimeout(function () { if (document.body && document.body.classList.contains('is-loading')) reveal(); }, 1800);
       window.addEventListener('error', function (e) {
         reveal();
         try {
@@ -685,7 +685,7 @@
                    + '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
     }
   </script>
-  <script src="main.js?v=83"></script>
-  <script src="oath-live.js?v=83"></script>
+  <script src="main.js?v=84"></script>
+  <script src="oath-live.js?v=84"></script>
 </body>
 </html>
