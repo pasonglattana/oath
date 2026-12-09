@@ -649,22 +649,27 @@ body.is-night .floor-name .fn-light { display: block; }
 .program-cta p { color: #5d564b; font-size: .9rem; max-width: 52ch; }
 
 /* ═══════ 05 · CULTURAL CALENDAR (editorial journal) ═══════════ */
-#calendar { background: var(--earth); color: var(--bone); padding: clamp(3rem,7vh,5rem) 0 clamp(5rem,11vh,9rem); }
+#calendar { background: var(--earth); color: var(--bone); padding: clamp(2.5rem,5vh,3.5rem) 0 clamp(3rem,6vh,4.5rem); }
 #calendar .label { color: #b9603f; }
 .cal-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1.5rem;
-  border-bottom: 1px solid rgba(244,240,232,.16); padding-bottom: 2rem; margin-bottom: 1rem; }
-.cal-head h2 { font-size: clamp(2.4rem,6vw,5rem); }
+  border-bottom: 1px solid rgba(244,240,232,.16); padding-bottom: 1.1rem; margin-bottom: 0; }
+.cal-head h2 { font-size: clamp(1.5rem,2.6vw,2.1rem); letter-spacing: .01em; }
+.cal-head .label { font-size: .7rem; margin-bottom: .35rem; }
+.cal-head .kicker { font-size: .72rem; }
+/* compact two-column list of slim event rows */
+.journal { display: grid; grid-template-columns: 1fr 1fr; column-gap: clamp(2rem,4vw,3.5rem); }
 .journal article {
-  display: grid; grid-template-columns: clamp(80px,20vw,116px) 1fr; gap: clamp(1.1rem,3vw,2rem); align-items: start;
-  padding: clamp(1.5rem,3vw,2.4rem) 0; border-bottom: 1px solid rgba(244,240,232,.12); position: relative;
+  display: grid; grid-template-columns: 64px 1fr; gap: 1rem; align-items: start;
+  padding: 1.1rem 0; border-bottom: 1px solid rgba(244,240,232,.12); position: relative;
 }
 .journal .j-date { font-family: var(--serif); line-height: 1; }
-.journal .j-date .d { display: block; font-size: clamp(2rem,3.4vw,3rem); color: #b9603f; }
-.journal .j-date .m { font-family: var(--sans); font-size: .6rem; letter-spacing: .26em; text-transform: uppercase; color: #b6ad9d; margin-top: .4rem; }
-.journal .j-body h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.6rem,3.6vw,3rem); line-height: 1.04; }
-.journal .j-body .j-room { font-family: var(--serif); font-variant: small-caps; letter-spacing: .14em; color: #ab9f93; font-size: .9rem; }
-.journal .j-body p { color: #b6ad9d; max-width: 52ch; margin-top: .9rem; }
-.journal .j-cal { margin-top: 1rem; display: inline-flex; align-items: center; gap: .5rem; cursor: none;
+.journal .j-date .d { display: block; font-size: 1.5rem; color: #b9603f; }
+.journal .j-date .m { font-family: var(--sans); font-size: .55rem; letter-spacing: .24em; text-transform: uppercase; color: #b6ad9d; margin-top: .3rem; }
+.journal .j-body h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.1rem,1.5vw,1.3rem); line-height: 1.2; margin-top: .15rem; }
+.journal .j-body .j-room { font-family: var(--serif); font-variant: small-caps; letter-spacing: .12em; color: #ab9f93; font-size: .74rem; line-height: 1.4; margin-top: 0; }
+.journal .j-body p { color: #b6ad9d; max-width: 52ch; margin-top: .3rem; }
+.journal .j-body p:not(.j-room) { font-size: .88rem; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.journal .j-cal { margin-top: .6rem; display: inline-flex; align-items: center; gap: .5rem; cursor: none;
   font-family: var(--serif); font-variant: small-caps; letter-spacing: .14em; font-size: .76rem; color: #b9603f;
   border: 1px solid rgba(185,96,63,.4); border-radius: 40px; padding: .4rem 1rem; transition: background .35s var(--ease), color .35s var(--ease); }
 .journal .j-cal span { font-size: 1em; }
@@ -673,7 +678,7 @@ body.is-night .floor-name .fn-light { display: block; }
 .journal article .j-hover { position: absolute; inset: 0; background: rgba(134,58,36,.06); opacity: 0; transition: opacity .5s; pointer-events: none; }
 .journal article:hover .j-hover { opacity: 1; }
 /* event photo — a small, tidy square on the left */
-.journal .j-media { width: 100%; aspect-ratio: 1 / 1; border-radius: 4px; overflow: hidden; background: rgba(244,240,232,.08); }
+.journal .j-media { width: 100%; aspect-ratio: 1 / 1; border-radius: 3px; overflow: hidden; background: rgba(244,240,232,.08); }
 .journal .j-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* left-column date (used when an event has no photo) */
 .journal .j-date { text-align: center; }
@@ -685,18 +690,20 @@ body.is-night .floor-name .fn-light { display: block; }
 .cal-feature.is-past { opacity: .5; }
 
 /* Featured event — a GATHERING FRAME artifact (exhibition card / cultural poster) */
-.cal-feature { display: grid; grid-template-columns: minmax(220px, 360px) 1fr; gap: clamp(2rem,5vw,4.5rem);
-  align-items: center; padding: clamp(2.5rem,5vw,4rem) 0 clamp(3rem,6vw,5rem); border-bottom: 1px solid rgba(244,240,232,.16); }
+.cal-feature { display: grid; grid-template-columns: clamp(110px,15vw,168px) 1fr; gap: clamp(1.2rem,3vw,2.2rem);
+  align-items: center; padding: 1.6rem 0; border-bottom: 1px solid rgba(244,240,232,.16); }
+.cal-feature .plate-cap { display: none; }
 .cal-feature .frame-gather { --board: rgba(236,231,221,.16); width: 100%; }
-.cal-feature .cf-tag { font-family: var(--serif); font-variant: small-caps; letter-spacing: .2em; font-size: .8rem; color: #b9603f; }
-.cal-feature h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(2rem,4.4vw,3.4rem); line-height: 1.02; margin: .9rem 0 1rem; }
-.cal-feature .cf-meta { display: flex; gap: 1.4rem; flex-wrap: wrap; font-family: var(--serif); font-variant: small-caps;
-  letter-spacing: .12em; color: #ab9f93; margin-bottom: 1.2rem; }
-.cal-feature p { color: #b6ad9d; max-width: 54ch; }
+.cal-feature .cf-tag { font-family: var(--serif); font-variant: small-caps; letter-spacing: .18em; font-size: .72rem; color: #b9603f; }
+.cal-feature h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.35rem,2.4vw,1.9rem); line-height: 1.1; margin: .35rem 0 .45rem; }
+.cal-feature .cf-meta { display: flex; gap: .3rem 1rem; flex-wrap: wrap; font-family: var(--serif); font-variant: small-caps;
+  letter-spacing: .12em; color: #ab9f93; font-size: .8rem; margin-bottom: .55rem; }
+.cal-feature p { color: #b6ad9d; max-width: 62ch; }
+.cal-feature .cf-body > p:not(.cf-tag) { font-size: .92rem; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
 /* journal date — a small catalogue chip with a cut corner */
 .journal .j-date { position: relative; }
-.journal .j-date .d { display: block; font-size: clamp(2rem,3.4vw,3rem); color: #b9603f; }
+.journal .j-date .d { display: block; font-size: 1.5rem; color: #b9603f; }
 
 /* ═══════ 06 · RESERVATIONS ════════════════════════════════════ */
 #reserve { background: var(--bg); color: var(--fg); padding: clamp(7rem,15vh,13rem) 0; transition: background 1.2s var(--ease), color 1.2s var(--ease); }
@@ -1064,7 +1071,8 @@ body.artifact-open { overflow: hidden; }
   .foot-news { grid-template-columns: 1fr; gap: 1.4rem; }
   .foot-brand-col { grid-column: 1 / -1; }
   .rm-cols { grid-template-columns: 1fr 1fr; gap: 1.6rem 2.5rem; }
-  .journal article { grid-template-columns: 76px 1fr; gap: 1rem; }
+  .journal { grid-template-columns: 1fr; }
+  .journal article { grid-template-columns: 56px 1fr; gap: .9rem; }
   .story-feature { grid-template-columns: 1fr; gap: 1.6rem; }
   .stories-grid { grid-template-columns: 1fr 1fr; }
   .class-row { grid-template-columns: 1fr; gap: .8rem; }
@@ -1076,7 +1084,7 @@ body.artifact-open { overflow: hidden; }
 @media (max-width: 768px) {
   section { padding-left: 0; padding-right: 0; }
   .room, #today, #calendar, #reserve { padding-top: clamp(5rem,11vh,7rem); padding-bottom: clamp(5rem,11vh,7rem); }
-  #calendar { padding-top: clamp(2.5rem,6vh,4rem); }
+  #calendar { padding-top: clamp(2.2rem,5vh,3rem); padding-bottom: clamp(2.5rem,6vh,3.5rem); }
   .chapter-no { position: static; display: block; margin-bottom: 1.4rem; }
   /* keep the fixed brand compact so it never crowds content */
   .brand-logo { height: 42px; }
@@ -1087,8 +1095,9 @@ body.artifact-open { overflow: hidden; }
   .scene { aspect-ratio: 4/3.6; }
   .scene-hint { font-size: .76rem; max-width: 14ch; }
   .collector { text-align: left; }
-  .cal-feature { grid-template-columns: 1fr; gap: 1.8rem; }
-  .cal-feature .frame-gather { max-width: 320px; }
+  .cal-feature { grid-template-columns: 92px 1fr; gap: 1rem; align-items: start; }
+  .cal-feature .cf-meta { font-size: .72rem; letter-spacing: .08em; gap: .1rem .8rem; margin-bottom: .4rem; }
+  .cal-feature .frame-gather { max-width: none; }
   .studio-logo { width: min(230px, 62%); }
   .garden-logo { width: min(148px, 46%); }
 }
