@@ -58,6 +58,7 @@
     .gear-photo::after{content:"Add a photo";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--sans);font-variant:small-caps;letter-spacing:.14em;font-size:.72rem;color:var(--soft)}
     .gear-photo.has-img::after{display:none}
     .gear-item figcaption{margin-top:.6rem;font-family:var(--sans);font-variant:small-caps;letter-spacing:.14em;font-size:.76rem;color:var(--earth)}
+    .gear-desc{margin:.35rem 0 0;color:var(--soft);font-size:.92rem;line-height:1.5}
     @media(max-width:620px){.gear{grid-template-columns:1fr;max-width:360px;margin-inline:auto}}
     .note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--earth);border-radius:4px;
       padding:1.2rem 1.4rem;color:#3a352d;font-style:italic;margin-top:1.4rem;font-size:.98rem}
@@ -198,26 +199,22 @@
 
         <p>Nothing here is background wallpaper. Records are played side by side, needle down, no shuffle — the way an album was meant to be heard. On quieter nights, the garden becomes a listening room.</p>
 
-        <div class="rig">
-          <div class="piece"><span class="k">Source</span><h3>Turntable &amp; Vinyl</h3><p>A single deck and a growing wall of records — Lao modern, dub, jazz, ambient.</p></div>
-          <div class="piece"><span class="k">Amplification</span><h3>Valve Amplifier</h3><p>Tube warmth — rounder, more human than digital, the way analog should feel.</p></div>
-          <div class="piece"><span class="k">Speakers</span><h3>Full-Range Loudspeakers</h3><p>Chosen for presence and ease, filling the garden without ever shouting.</p></div>
-          <div class="piece"><span class="k">The Room</span><h3>The Garden Itself</h3><p>Wood, stone and plants — surfaces that soften and hold the sound.</p></div>
-        </div>
-
         <h2 class="gear-head">The Equipment</h2>
         <div class="gear">
           <figure class="gear-item">
             <div class="gear-photo" data-media="hifi_turntable" role="img" aria-label="Our turntable"></div>
             <figcaption data-media-cap="hifi_turntable">Our Turntable</figcaption>
+            <p class="gear-desc">A single deck and a growing wall of records — Lao modern, dub, jazz and ambient.</p>
           </figure>
           <figure class="gear-item">
             <div class="gear-photo" data-media="hifi_amp" role="img" aria-label="Our amplifier"></div>
             <figcaption data-media-cap="hifi_amp">Our Amplifier</figcaption>
+            <p class="gear-desc">Tube warmth — rounder and more human than digital, the way analog should feel.</p>
           </figure>
           <figure class="gear-item">
             <div class="gear-photo" data-media="hifi_speakers" role="img" aria-label="Our speakers"></div>
             <figcaption data-media-cap="hifi_speakers">Our Speakers</figcaption>
+            <p class="gear-desc">Full-range loudspeakers, chosen for presence and ease — filling the garden without ever shouting.</p>
           </figure>
         </div>
 
