@@ -310,15 +310,39 @@ def notify_reservation(d):
             f"Email:   {d.get('email','')}\n"
             f"Phone:   {d.get('phone','')}\n"
             f"Note:    {d.get('notes','')}\n")
-    msg = EmailMessage()
-    msg["Subject"] = f"New reservation — {d.get('name','')}"
-    msg["From"] = smtp.get("user")
-    msg["To"] = smtp.get("notify") or smtp.get("user")
-    msg.set_content(body)
+    from_addr = smtp.get("user")
+    # 1) alert to the house
+    house = EmailMessage()
+    house["Subject"] = f"New reservation — {d.get('name','')}"
+    house["From"] = from_addr
+    house["To"] = smtp.get("notify") or from_addr
+    house.set_content(body)
+    # 2) confirmation to the guest (if they left an email)
+    guest = None
+    guest_email = (d.get("email") or "").strip()
+    if guest_email:
+        guest = EmailMessage()
+        guest["Subject"] = "Your reservation request — Oath House"
+        guest["From"] = from_addr
+        if smtp.get("notify"): guest["Reply-To"] = smtp["notify"]
+        guest.set_content(
+            f"Dear {d.get('name','') or 'guest'},\n\n"
+            f"Thank you for your reservation request at Oath House. We've received it "
+            f"and will be in touch shortly to confirm.\n\n"
+            f"  {d.get('exp_label','')}\n"
+            f"  Date: {d.get('date','')}    Time: {d.get('time','')}\n"
+            f"  Party: {d.get('party','')}\n\n"
+            f"If anything changes, just reply to this email or reach us at "
+            f"reservation@oathhouse.co / +856 20 9519 0500.\n\n"
+            f"Warmly,\nOath House\nA House of Rituals · Vientiane\n")
+        guest["To"] = guest_email
     with smtplib.SMTP(smtp["host"], int(smtp.get("port", 587)), timeout=10) as s:
         s.starttls()
-        if smtp.get("user"): s.login(smtp["user"], smtp.get("pass", ""))
-        s.send_message(msg)
+        if from_addr: s.login(from_addr, smtp.get("pass", ""))
+        s.send_message(house)
+        if guest:
+            try: s.send_message(guest)
+            except Exception as e: print("  (guest confirmation skipped:", e, ")")
 
 def make_token(secret):
     exp = int(time.time()) + SESSION_HOURS*3600
