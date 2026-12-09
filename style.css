@@ -562,7 +562,10 @@ body.is-night .floor-name .fn-light { display: block; }
 
 /* — Room 01 · Oath Garden (warm, light) — */
 #garden { background: linear-gradient(170deg, #F1E9D8, #E7DAC2); color: #2c281f; }
-#garden .room-grid { grid-template-columns: 1.05fr .95fr; }
+#garden .room-grid { grid-template-columns: 1fr 1fr; gap: 1rem; }
+/* the lead photo matches the two strip photos below it: same column width, same 3:4 frame */
+#garden .room-text { padding-right: clamp(1.5rem,4vw,4rem); }
+#garden .room-visual .frame-gather { aspect-ratio: 3/4; }
 #garden .label, #garden .room-theme { color: #8a3d26; }
 .plate-garden-a { background: linear-gradient(145deg,#cdb98f 0%,#a98a57 45%,#6f5836 100%); }
 .plate-garden-b { background: radial-gradient(120% 120% at 30% 20%,#e3d3ad,#b89a68 55%,#7c6240); }
@@ -1050,6 +1053,9 @@ body.artifact-open { overflow: hidden; }
   #today .today-grid { grid-template-columns: 1fr; gap: 2.5rem; }
   .scene-wrap { position: static; }
   #garden .room-grid, #studio .room-grid { grid-template-columns: 1fr; }
+  #garden .room-grid { gap: clamp(2.5rem,5vw,5rem); }
+  #garden .room-text { padding-right: 0; }
+  #garden .room-visual .frame-gather { max-width: calc(50% - .5rem); }
   .garden-strip { grid-template-columns: 1fr 1fr; }
   .paths { grid-template-columns: 1fr; }
   .path { border-left: none; border-top: 1px solid var(--line); }
@@ -1097,6 +1103,7 @@ body.artifact-open { overflow: hidden; }
   .arrival-logo img { width: clamp(90px, 26vw, 120px); }
   .field-row { grid-template-columns: 1fr; }
   .garden-strip { grid-template-columns: 1fr; }
+  #garden .room-visual .frame-gather { max-width: none; }
   .foot-grid { grid-template-columns: 1fr; }
   .floorplan { aspect-ratio: 3/4; }
   .stories-grid { grid-template-columns: 1fr; gap: 2.5rem; }
