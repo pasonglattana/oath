@@ -646,7 +646,7 @@ body.is-night .floor-name .fn-light { display: block; }
 .program-cta p { color: #5d564b; font-size: .9rem; max-width: 52ch; }
 
 /* ═══════ 05 · CULTURAL CALENDAR (editorial journal) ═══════════ */
-#calendar { background: var(--earth); color: var(--bone); padding: clamp(7rem,15vh,13rem) 0; }
+#calendar { background: var(--earth); color: var(--bone); padding: clamp(3rem,7vh,5rem) 0 clamp(5rem,11vh,9rem); }
 #calendar .label { color: #b9603f; }
 .cal-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1.5rem;
   border-bottom: 1px solid rgba(244,240,232,.16); padding-bottom: 2rem; margin-bottom: 1rem; }
@@ -1070,6 +1070,7 @@ body.artifact-open { overflow: hidden; }
 @media (max-width: 768px) {
   section { padding-left: 0; padding-right: 0; }
   .room, #today, #calendar, #reserve { padding-top: clamp(5rem,11vh,7rem); padding-bottom: clamp(5rem,11vh,7rem); }
+  #calendar { padding-top: clamp(2.5rem,6vh,4rem); }
   .chapter-no { position: static; display: block; margin-bottom: 1.4rem; }
   /* keep the fixed brand compact so it never crowds content */
   .brand-logo { height: 42px; }

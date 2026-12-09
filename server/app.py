@@ -153,10 +153,8 @@ def init_db():
 def seed_hours(c):
     # the opening hours shown in the site footer — editable from the admin
     rows = [
-        ("Tue – Thu", "08:00 – 23:00", 0, 1, 0),
-        ("Fri – Sat", "08:00 – Late",  0, 1, 1),
-        ("Sunday",    "08:00 – 18:00", 0, 1, 2),
-        ("Monday",    "Closed",        1, 1, 3),
+        ("Every day",          "08:00 – Midnight", 0, 1, 0),
+        ("Open 7 days a week", "",                 0, 1, 1),
     ]
     c.executemany("INSERT INTO hours (label,value,closed,published,sort) VALUES (?,?,?,?,?)", rows)
     c.commit()
