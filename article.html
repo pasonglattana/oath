@@ -74,7 +74,7 @@
       const paras = (story.body||'').split(/\n{2,}/).filter(Boolean).map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('');
       const gallery = Array.isArray(story.gallery) ? story.gallery.filter(Boolean) : [];
       const galleryHTML = gallery.length
-        ? '<div class="gallery">'+gallery.map(u=>'<figure><img src="'+esc(u)+'" alt="" loading="lazy"></figure>').join('')+'</div>'
+        ? '<div class="gallery">'+gallery.map(u=>'<figure><img src="'+esc(u)+(/^\/?uploads\//.test(u)?'?w=960':'')+'" alt="" loading="lazy" decoding="async"></figure>').join('')+'</div>'
         : '';
       art.innerHTML =
         '<div class="wrap">'

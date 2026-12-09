@@ -6,7 +6,7 @@ services:
     runtime: python
     plan: starter            # Starter ($7/mo) is needed for a persistent disk
     branch: main
-    buildCommand: "pip install -r requirements.txt"   # no deps, just satisfies the Python builder
+    buildCommand: "pip install -r requirements.txt"   # Pillow, for photo optimisation
     startCommand: "python server/app.py"
     healthCheckPath: /
     autoDeploy: true

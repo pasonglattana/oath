@@ -887,7 +887,7 @@ if (hasGSAP && !window.ScrollTrigger) {
   let p = 0;
   if (lenis) lenis.stop();
   const tick = setInterval(() => {
-    p = Math.min(100, p + (2 + Math.random() * 5));
+    p = Math.min(100, p + (9 + Math.random() * 9));
     if (draw) draw.style.strokeDashoffset = String(LEN * (1 - p / 100));
     if (countEl) countEl.textContent = String(Math.round(p));
     if (p >= 100) {
@@ -898,9 +898,9 @@ if (hasGSAP && !window.ScrollTrigger) {
         if (lenis) lenis.start();
         if (window.ScrollTrigger) ScrollTrigger.refresh();
         setTimeout(() => pl && pl.remove(), 1000);
-      }, 420);
+      }, 200);
     }
-  }, 90);
+  }, 60);
 })();
 
 /* ─────────────────────────────────────────────────────────────

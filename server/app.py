@@ -17,10 +17,10 @@ First run creates server/oath.db (seeded with the current site content) and
 server/config.json (holds the admin password hash + a session secret).
 Default admin password: oathhouse  — change it from the admin Settings panel.
 """
-import os, json, sqlite3, hashlib, hmac, base64, secrets, time, mimetypes
+import os, io, json, sqlite3, hashlib, hmac, base64, secrets, time, mimetypes, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                       # project root (static site)
@@ -56,6 +56,89 @@ ALLOWED_IMG = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".svg"}
 ALLOWED_AUDIO = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".flac"}
 ALLOWED_UPLOAD = ALLOWED_IMG | ALLOWED_AUDIO
 JSON_FIELDS = {"slots","full","classes","gallery"}   # stored as JSON text in SQLite
+
+# ── image optimisation ───────────────────────────────────────────────────────
+# Uploaded photos can be 5–12 MB straight off a phone or camera. With Pillow
+# installed we (a) shrink new uploads on the way in and (b) serve every uploaded
+# photo as a cached, right-sized WebP (/uploads/x.jpg?w=640). Without Pillow the
+# originals are served untouched, so the site still works.
+try:
+    from PIL import Image, ImageOps
+    Image.MAX_IMAGE_PIXELS = 90_000_000
+except Exception:                      # Pillow missing → no optimisation
+    Image = None
+OPT_WIDTHS    = (320, 640, 960, 1600)  # the only widths we generate (bounds the cache)
+OPT_DIR       = os.path.join(UPLOAD_DIR, ".opt")
+OPT_MIN_BYTES = 120 * 1024             # smaller files aren't worth converting
+OPT_TYPES     = {".jpg", ".jpeg", ".png", ".webp"}
+_opt_lock     = threading.Lock()       # one conversion at a time keeps memory flat
+
+def _open_rgb(src, max_w):
+    """Open an image, honour phone rotation, normalise the colour mode."""
+    im = Image.open(src)
+    try: im.draft(None, (max_w * 2, max_w * 2))   # JPEG: decode at reduced size (fast, low memory)
+    except Exception: pass
+    im = ImageOps.exif_transpose(im)
+    if im.mode not in ("RGB", "RGBA"):
+        im = im.convert("RGBA" if (im.mode in ("P", "LA", "PA") or "transparency" in im.info) else "RGB")
+    return im
+
+def optimised_variant(src, want):
+    """Path to a cached WebP of `src` no wider than the allowed width covering
+    `want` px — or None when it can't / needn't be made (serve the original)."""
+    if Image is None or os.path.splitext(src)[1].lower() not in OPT_TYPES:
+        return None
+    w = next((x for x in OPT_WIDTHS if x >= want), OPT_WIDTHS[-1])
+    out = os.path.join(OPT_DIR, f"{os.path.basename(src)}.{w}.webp")
+    try:
+        def ready():   # an empty file marks "tried, not smaller than the original"
+            return os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(src)
+        if not ready():
+            with _opt_lock:
+                if not ready():
+                    os.makedirs(OPT_DIR, exist_ok=True)
+                    tmp = out + ".tmp"
+                    im = _open_rgb(src, w)
+                    if im.width > w:
+                        im.thumbnail((w, w * 20), Image.LANCZOS)
+                    im.save(tmp, "WEBP", quality=80, method=4)
+                    im.close()
+                    if os.path.getsize(tmp) >= os.path.getsize(src):
+                        os.remove(tmp); open(out, "wb").close()
+                    else:
+                        os.replace(tmp, out)
+        return out if os.path.getsize(out) > 0 else None
+    except Exception as e:
+        print("  (image optimise skipped:", os.path.basename(src), e, ")")
+        return None
+
+def shrink_upload(blob, ext):
+    """Re-encode a freshly uploaded photo as a sensible WebP (≤2400px) so the
+    disk doesn't fill with 10 MB originals. Returns (bytes, extension)."""
+    if Image is None or ext not in OPT_TYPES or len(blob) < 400 * 1024:
+        return blob, ext
+    try:
+        im = _open_rgb(io.BytesIO(blob), 2400)
+        if im.width > 2400:
+            im.thumbnail((2400, 2400 * 20), Image.LANCZOS)
+        buf = io.BytesIO(); im.save(buf, "WEBP", quality=86, method=4); im.close()
+        return (buf.getvalue(), ".webp") if buf.tell() < len(blob) else (blob, ext)
+    except Exception as e:
+        print("  (upload kept as-is:", e, ")")
+        return blob, ext
+
+def warm_image_cache(names=None):
+    """Build the WebP variants in the background so no visitor waits for them."""
+    if Image is None: return
+    def run():
+        try:
+            for name in (names or sorted(os.listdir(UPLOAD_DIR))):
+                src = os.path.join(UPLOAD_DIR, name)
+                if os.path.isfile(src) and os.path.getsize(src) > OPT_MIN_BYTES:
+                    for w in OPT_WIDTHS: optimised_variant(src, w)
+        except Exception as e:
+            print("  (image warm-up stopped:", e, ")")
+    threading.Thread(target=run, daemon=True).start()
 
 # ── database ─────────────────────────────────────────────────────────────────
 def db():
@@ -500,9 +583,11 @@ class Handler(BaseHTTPRequestHandler):
         if len(blob) > limit * 1024 * 1024:
             return self.send_json({"error": f"File is larger than {limit} MB"}, 400)
         os.makedirs(UPLOAD_DIR, exist_ok=True)
+        blob, ext = shrink_upload(blob, ext)             # big photos → compact WebP
         fname = f"{secrets.token_hex(8)}{ext}"
         with open(os.path.join(UPLOAD_DIR, fname), "wb") as f:
             f.write(blob)
+        warm_image_cache([fname])
         return self.send_json({"url": f"uploads/{fname}"})
 
     # -- public content --
@@ -609,6 +694,10 @@ class Handler(BaseHTTPRequestHandler):
             target = safe_join(os.path.join(ROOT, "admin"), path[len("/admin/"):])
         elif path.startswith("/uploads/"):
             target = safe_join(UPLOAD_DIR, path[len("/uploads/"):])   # may live on a mounted disk
+            if target and os.path.isfile(target) and os.path.getsize(target) > OPT_MIN_BYTES:
+                try: want = int(parse_qs(urlparse(self.path).query).get("w", ["1600"])[0])
+                except ValueError: want = 1600
+                target = optimised_variant(target, max(1, want)) or target
         else:
             target = safe_join(ROOT, path.lstrip("/"))
         if target and os.path.isdir(target):
@@ -617,16 +706,35 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error":"not found"}, 404)
         self.send_file(target)
 
+    def cache_policy(self, target):
+        """How long a browser may keep a file without asking again."""
+        ext = os.path.splitext(target)[1].lower()
+        if target.startswith(UPLOAD_DIR + os.sep):
+            return "public, max-age=31536000, immutable"      # random names, never rewritten
+        if ext in (".css", ".js") and "v=" in urlparse(self.path).query:
+            return "public, max-age=31536000, immutable"      # versioned: style.css?v=82
+        if ext in ALLOWED_IMG or ext in ALLOWED_AUDIO or ext in (".woff", ".woff2", ".ttf", ".otf", ".ico"):
+            return "public, max-age=604800"                   # site photos, logos, textures: a week
+        return "no-cache"                                     # pages: always re-check (cheap 304)
+
     def send_file(self, target):
         ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
+        st = os.stat(target)
+        etag = f'"{int(st.st_mtime)}-{st.st_size}"'
+        policy = self.cache_policy(target)
+        if etag in (self.headers.get("If-None-Match") or "").replace("W/", ""):
+            self.send_response(304)                           # unchanged → no body to send
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", policy)
+            self.end_headers()
+            return
         with open(target, "rb") as f:
             body = f.read()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        # no-cache for the documents we actively edit; long cache is fine for media but
-        # keep it simple + always fresh for local previewing
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", policy)
         self.end_headers()
         self.wfile.write(body)
 
@@ -650,6 +758,7 @@ def main():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     init_db()
     CFG = load_config()
+    warm_image_cache()                                        # pre-build photo variants
     print(f"Oath House backend → http://{HOST}:{PORT}")
     print(f"  • site   http://{HOST}:{PORT}/")
     print(f"  • admin  http://{HOST}:{PORT}/admin")

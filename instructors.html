@@ -87,7 +87,7 @@
         const bio = (p.bio||'').split(/\n{2,}/).filter(Boolean).map(t=>'<p>'+esc(t).replace(/\n/g,'<br>')+'</p>').join('');
         const tags = (p.specialties||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('');
         return '<article class="person">'
-          + '<div class="ph">'+(p.image?'<img src="'+esc(p.image)+'" alt="'+esc(p.name)+'">':'')+'</div>'
+          + '<div class="ph">'+(p.image?'<img src="'+esc(p.image)+(/^\/?uploads\//.test(p.image)?'?w=960':'')+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async">':'')+'</div>'
           + '<div class="bd">'
             + (p.role?'<p class="role">'+esc(p.role)+'</p>':'')
             + '<h2>'+esc(p.name||'')+'</h2>'

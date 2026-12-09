@@ -5,6 +5,13 @@
    hardcoded HTML is left untouched. */
 (async function () {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // Uploaded photos are resized by the server: ask for the width the slot needs
+  // (×2 at most for sharp phone screens) so a 64px thumbnail isn't a 10 MB download.
+  const sized = (url, cssPx) => {
+    if (!url || !/^\/?uploads\//.test(url) || url.indexOf('?') !== -1) return url;
+    const need = Math.ceil((cssPx || window.innerWidth) * Math.min(window.devicePixelRatio || 1, 2));
+    return url + '?w=' + ([320, 640, 960, 1600].find(w => w >= need) || 1600);
+  };
 
   let content;
   try {
@@ -87,8 +94,10 @@
   // ── MEDIA (site photos) ──
   function hydrateMedia(media, caps) {
     document.querySelectorAll('[data-media]').forEach((node) => {
-      const url = media[node.dataset.media];
-      if (!url) return;
+      const raw = media[node.dataset.media];
+      if (!raw) return;
+      const box = (node.tagName === 'IMG' ? node.parentElement || node : node).getBoundingClientRect().width;
+      const url = sized(raw, node.dataset.media === 'hero' ? window.innerWidth : (box || window.innerWidth));
       if (node.tagName === 'IMG') { node.removeAttribute('srcset'); node.src = url; }
       else { node.style.backgroundImage = `url("${url}")`; }
     });
@@ -123,7 +132,7 @@
       const plate = cf.querySelector('.fg-circle .plate');
       if (plate && feature.image) {
         plate.classList.add('has-photo');
-        plate.style.backgroundImage = `url("${feature.image}")`;
+        plate.style.backgroundImage = `url("${sized(feature.image, 170)}")`;
         plate.style.backgroundSize = 'cover'; plate.style.backgroundPosition = 'center';
       }
       const body = cf.querySelector('.cf-body');
@@ -142,7 +151,7 @@
         const dayMon = [ev.day, ev.month].filter(Boolean).join(' ');
         // left column: the photo if there is one, otherwise the date block
         const left = ev.image
-          ? `<div class="j-media"><img src="${esc(ev.image)}" alt="" loading="lazy"></div>`
+          ? `<div class="j-media"><img src="${esc(sized(ev.image, 64))}" alt="" loading="lazy" decoding="async" width="64" height="64"></div>`
           : `<div class="j-date"><span class="d">${esc(ev.day || '')}</span><span class="m">${esc(ev.month || '')}</span></div>`;
         // meta line: include the date here when the photo has taken the left slot
         const meta = [ev.image ? dayMon : '', ev.room, ev.time].filter(Boolean).join(' · ');
@@ -170,7 +179,7 @@
     const sf = document.querySelector('.story-feature');
     if (sf && feature) {
       const href = articleHref(feature);
-      const img = sf.querySelector('.sf-media img'); if (img) img.src = feature.image || img.src;
+      const img = sf.querySelector('.sf-media img'); if (img) img.src = sized(feature.image, (sf.querySelector('.sf-media') || sf).getBoundingClientRect().width) || img.src;
       const cat = sf.querySelector('.st-cat'); if (cat) cat.textContent = feature.category || '';
       const date = sf.querySelector('.st-date'); if (date) date.textContent = feature.date || '';
       const tt = sf.querySelector('.sf-title a'); if (tt) { tt.textContent = feature.title || ''; tt.href = href; }
@@ -183,7 +192,7 @@
     if (grid) {
       grid.innerHTML = rest.map(s => `
         <article class="story-card">
-          <a class="sc-media" href="${esc(articleHref(s))}"><img src="${esc(s.image || '')}" alt="" loading="lazy" /></a>
+          <a class="sc-media" href="${esc(articleHref(s))}"><img src="${esc(sized(s.image || '', Math.min(window.innerWidth, 460)))}" alt="" loading="lazy" decoding="async" /></a>
           <div class="story-meta"><span class="st-cat">${esc(s.category || '')}</span><span class="st-date">${esc(s.date || '')}</span></div>
           <h3 class="sc-title"><a href="${esc(articleHref(s))}">${esc(s.title || '')}</a></h3>
         </article>`).join('');

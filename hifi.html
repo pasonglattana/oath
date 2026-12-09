@@ -239,7 +239,11 @@
         if (!r.ok) return;
         const c = await r.json(); const m = c.media || {}, caps = c.media_caps || {};
         document.querySelectorAll('[data-media]').forEach(n => {
-          const u = m[n.dataset.media]; if (!u) return;
+          let u = m[n.dataset.media]; if (!u) return;
+          if (/^\/?uploads\//.test(u)) {          // server resizes uploads: ask for what this slot needs
+            const need = Math.ceil((n.getBoundingClientRect().width || innerWidth) * Math.min(devicePixelRatio || 1, 2));
+            u += '?w=' + ([320, 640, 960, 1600].find(w => w >= need) || 1600);
+          }
           n.style.backgroundImage = 'url("' + u + '")'; n.classList.add('has-img');
         });
         document.querySelectorAll('[data-media-cap]').forEach(n => {
