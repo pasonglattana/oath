@@ -24,8 +24,11 @@
     .top a:hover{color:var(--earth)}
     .top .brand{font-family:var(--serif);letter-spacing:.2em;color:var(--ink)}
 
-    .hifi-hero{position:relative;width:100%;overflow:hidden;background:#F7F2E7;border-bottom:1px solid var(--line)}
-    .hifi-hero svg{display:block;width:100%;height:auto}
+    .hifi-hero{position:relative;width:100%;overflow:hidden;background:#F7F2E7;border-bottom:1px solid var(--line);min-height:clamp(360px,56vh,560px)}
+    .hifi-hero svg{display:none}   /* the illustration is replaced by an editable photo space */
+    /* empty state: a clear "Add a photo" space until a hero photo is uploaded */
+    .hifi-hero:not(.has-img)::before{content:"Add a photo";position:absolute;top:26%;left:0;right:0;text-align:center;
+      font-family:var(--sans);font-variant:small-caps;letter-spacing:.2em;font-size:.82rem;color:var(--soft);opacity:.75}
     .hifi-hero-cap{position:absolute;left:0;right:0;bottom:0;
       padding:clamp(1.8rem,5vw,3.4rem) clamp(1.4rem,5vw,3rem) clamp(1.4rem,4vw,2.6rem);
       background:linear-gradient(to top,rgba(244,239,230,.97),rgba(244,239,230,.7) 42%,rgba(244,239,230,0))}
