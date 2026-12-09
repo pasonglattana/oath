@@ -140,6 +140,9 @@ def init_db():
         ("studio_2", "Oath Studio — photo 1", "photos/garden/garden-light.webp", "Natural light", 6),
         ("studio_3", "Oath Studio — photo 2", "photos/studio/studio-tool.webp",  "The practice",  7),
         ("studio_4", "Oath Studio — photo 3", "photos/garden/garden-hands.webp", "Stillness",     8),
+        ("hifi_turntable", "Hi-Fi — turntable photo", "", "Our Turntable", 9),
+        ("hifi_amp",       "Hi-Fi — amplifier photo", "", "Our Amplifier", 10),
+        ("hifi_speakers",  "Hi-Fi — speakers photo",  "", "Our Speakers",  11),
     ]:
         c.execute("INSERT OR IGNORE INTO media (key,label,image,caption,sort) VALUES (?,?,?,?,?)",
                   (key, label, image, caption, sort))
