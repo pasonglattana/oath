@@ -311,10 +311,11 @@ def notify_reservation(d):
             f"Phone:   {d.get('phone','')}\n"
             f"Note:    {d.get('notes','')}\n")
     from_addr = smtp.get("user")
+    sender = f"Oath House <{from_addr}>" if from_addr else None   # friendly display name
     # 1) alert to the house
     house = EmailMessage()
     house["Subject"] = f"New reservation — {d.get('name','')}"
-    house["From"] = from_addr
+    house["From"] = sender
     house["To"] = smtp.get("notify") or from_addr
     house.set_content(body)
     # 2) confirmation to the guest (if they left an email)
@@ -323,7 +324,7 @@ def notify_reservation(d):
     if guest_email:
         guest = EmailMessage()
         guest["Subject"] = "Your reservation request — Oath House"
-        guest["From"] = from_addr
+        guest["From"] = sender
         if smtp.get("notify"): guest["Reply-To"] = smtp["notify"]
         guest.set_content(
             f"Dear {d.get('name','') or 'guest'},\n\n"
