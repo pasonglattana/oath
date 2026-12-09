@@ -286,12 +286,19 @@ def hash_pw(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200000).hex()
 
 def notify_reservation(d):
-    """Email the house when a reservation arrives — only if SMTP is configured in
-    config.json, e.g.  "smtp": {"host":"smtp.gmail.com","port":587,
-    "user":"you@gmail.com","pass":"app-password","notify":"reservations@oathhouse.la"}.
-    Without it, reservations are still saved and visible in the admin Bookings tab."""
-    smtp = (CFG or {}).get("smtp")
-    if not smtp or not smtp.get("host"):
+    """Email the house when a reservation arrives. Configure via Render env vars:
+       SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_NOTIFY (recipient).
+       (Falls back to a "smtp" block in config.json.) Without it, reservations are
+       still saved and visible in the admin Bookings tab."""
+    cfg_smtp = (CFG or {}).get("smtp") or {}
+    smtp = {
+        "host":   os.environ.get("SMTP_HOST")   or cfg_smtp.get("host"),
+        "port":   os.environ.get("SMTP_PORT")   or cfg_smtp.get("port", 587),
+        "user":   os.environ.get("SMTP_USER")   or cfg_smtp.get("user"),
+        "pass":   os.environ.get("SMTP_PASS")   or cfg_smtp.get("pass"),
+        "notify": os.environ.get("SMTP_NOTIFY") or cfg_smtp.get("notify"),
+    }
+    if not smtp.get("host"):
         return
     import smtplib
     from email.message import EmailMessage
