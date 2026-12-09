@@ -33,6 +33,13 @@
     .eyebrow{font-family:var(--sans);font-variant:small-caps;letter-spacing:.24em;font-size:.78rem;color:var(--earth);margin-bottom:.8rem}
     .hifi-hero h1{font-weight:400;font-size:clamp(2.3rem,6.4vw,4.4rem);line-height:1;letter-spacing:-.01em}
     .hifi-hero .lede{color:#332f28;margin-top:1rem;font-size:clamp(1.1rem,1.9vw,1.4rem);line-height:1.5;max-width:50ch}
+    /* when a background photo is uploaded it replaces the illustration */
+    .hifi-hero.has-img{background-size:cover;background-position:center;min-height:clamp(360px,56vh,560px)}
+    .hifi-hero.has-img svg{display:none}
+    .hifi-hero.has-img .hifi-hero-cap{background:linear-gradient(to top,rgba(20,15,11,.82),rgba(20,15,11,.35) 52%,rgba(20,15,11,0))}
+    .hifi-hero.has-img .eyebrow{color:#e7c6a4}
+    .hifi-hero.has-img h1{color:#fff}
+    .hifi-hero.has-img .lede{color:rgba(255,255,255,.92)}
 
     .wrap{max-width:820px;margin:0 auto;padding:clamp(2.4rem,5vw,3.6rem) clamp(1.4rem,5vw,2.2rem) 4rem}
     .body{font-size:clamp(1.05rem,1.5vw,1.18rem);color:#3a352d}
@@ -74,7 +81,7 @@
   </header>
 
   <main>
-    <section class="hifi-hero">
+    <section class="hifi-hero" data-media="hifi_hero">
       <svg viewBox="0 0 1200 560" role="img" aria-label="An illustration of the house hi-fi system — turntable, valve amplifier, records and a pair of loudspeakers.">
         <defs>
           <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
