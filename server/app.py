@@ -429,6 +429,16 @@ def _mail_connect(smtp, port):
         return s
     except Exception: s.close(); raise
 
+def _mail_login(s, smtp):
+    """Sign in with one method only. smtplib's own login() answers a refusal by trying
+    the next method; Google hangs up on that, which hides the real "wrong password"."""
+    import smtplib
+    s.user, s.password = smtp["user"], smtp["pass"]
+    offered = s.esmtp_features.get("auth", "").upper().split()
+    if "PLAIN" in offered: s.auth("PLAIN", s.auth_plain)
+    elif "LOGIN" in offered: s.auth("LOGIN", s.auth_login)
+    else: raise smtplib.SMTPNotSupportedError("The mail server offers no sign-in method we support")
+
 class MailUnavailable(Exception):
     """Every attempt failed before anything was sent; `args[0]` lists what happened."""
 
@@ -445,7 +455,7 @@ def send_mails(smtp, mails):
         step, s = "connecting", None
         try:
             s = _mail_connect(smtp, port); step = "signing in"
-            if smtp["pass"]: s.login(smtp["user"], smtp["pass"])
+            if smtp["pass"]: _mail_login(s, smtp)
             smtp["port"] = port; break
         except smtplib.SMTPAuthenticationError: s.close(); raise
         except Exception as e:
@@ -474,8 +484,11 @@ def mail_error(e):
         return f"Could not sign in to the mail server after {len(e.args[0])} tries. " + " | ".join(seen)[:500]
     if isinstance(e, smtplib.SMTPServerDisconnected): return "it hung up without giving a reason"
     if isinstance(e, smtplib.SMTPAuthenticationError):
-        return ("The mail server refused the sign-in. Check the address, and use a 16-character "
-                "App Password (not the normal password).")
+        txt = e.smtp_error.decode("utf-8", "replace") if isinstance(e.smtp_error, bytes) else str(e.smtp_error)
+        why = ("The App Password must be created while signed in as exactly the “Send from” address. If that "
+               "address is an alias or a group, use the main account's address instead.")
+        if e.smtp_code == 534: why = "It wants an App Password (16 letters), not the normal password."
+        return f"Google refused this address and App Password. {why} ({e.smtp_code} {one_line(txt, 70)})"
     if isinstance(e, smtplib.SMTPRecipientsRefused): return "The mail server refused that recipient address."
     if isinstance(e, smtplib.SMTPResponseException):
         txt = e.smtp_error.decode("utf-8", "replace") if isinstance(e.smtp_error, bytes) else e.smtp_error
