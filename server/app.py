@@ -415,32 +415,46 @@ def _mail_connect(smtp, port):
             raise err or OSError("no address found")
     class V4FirstSSL(smtplib.SMTP_SSL, V4First): pass
     me = smtp["user"].split("@")[-1] or None      # skip a slow lookup of our own hostname
-    if port == 465:
-        s = V4FirstSSL(smtp["host"], port, local_hostname=me, timeout=20, context=ctx); s.ehlo(); return s
-    s = V4First(smtp["host"], port, local_hostname=me, timeout=20)
+    def hello(s):
+        code, msg = s.ehlo()
+        if code != 250: raise smtplib.SMTPResponseException(code, msg)
+    s = (V4FirstSSL(smtp["host"], port, local_hostname=me, timeout=15, context=ctx) if port == 465
+         else V4First(smtp["host"], port, local_hostname=me, timeout=15))
     try:
-        s.ehlo()
-        if s.has_extn("starttls"): s.starttls(context=ctx); s.ehlo()
+        hello(s)
+        if port == 465: return s
+        if s.has_extn("starttls"): s.starttls(context=ctx); hello(s)
         elif smtp["host"] not in ("localhost", "127.0.0.1"):
             raise RuntimeError("The mail server doesn't offer an encrypted connection")
         return s
     except Exception: s.close(); raise
 
+class MailUnavailable(Exception):
+    """Every attempt failed before anything was sent; `args[0]` lists what happened."""
+
 def send_mails(smtp, mails):
     """Send over one encrypted connection. Returns a list of errors (None = sent),
-    so one bad address can't stop the others. Raises if we can't connect/log in.
-    If the usual port fails we try the other one, and remember the one that works."""
+    so one bad address can't stop the others. Until we're signed in, nothing has been
+    sent, so a dropped line is safely retried on both ports; a refused sign-in is not
+    retried (repeating it could lock the mailbox)."""
     import smtplib
-    s, first = None, None
-    for port in (smtp["port"], {587: 465, 465: 587}.get(smtp["port"])):
-        if not port: continue
-        try: s = _mail_connect(smtp, port); smtp["port"] = port; break
+    s, trail, t0 = None, [], time.time()
+    ports = [x for x in (smtp["port"], {587: 465, 465: 587}.get(smtp["port"])) if x]
+    for port in ports * 2:
+        if trail and time.time() - t0 > 35: break
+        step, s = "connecting", None
+        try:
+            s = _mail_connect(smtp, port); step = "signing in"
+            if smtp["pass"]: s.login(smtp["user"], smtp["pass"])
+            smtp["port"] = port; break
+        except smtplib.SMTPAuthenticationError: s.close(); raise
         except Exception as e:
-            print(f"  (mail server {smtp['host']}:{port} failed: {type(e).__name__}: {e})")
-            first = first or e
-    if s is None: raise first
+            if s: s.close()
+            s = None; trail.append((port, step, e))
+            print(f"  (mail server {smtp['host']}:{port}, {step}: {type(e).__name__}: {e})")
+            if len(trail) >= len(ports): time.sleep(1.5)
+    if s is None: raise MailUnavailable(trail)
     with s:
-        if smtp["pass"]: s.login(smtp["user"], smtp["pass"])
         out = []
         for m in mails:
             try: s.send_message(m); out.append(None)
@@ -452,6 +466,13 @@ def mail_error(e):
     """Turn a mail failure into something the team can act on. (Every smtplib error
     is also an OSError, so the specific cases have to come first.)"""
     import smtplib, socket, ssl
+    if isinstance(e, MailUnavailable):
+        seen = []                          # one line per distinct problem, e.g. "587 signing in: …"
+        for port, step, err in e.args[0]:
+            t = f"{port} {step}: {mail_error(err)}"
+            if t not in seen: seen.append(t)
+        return f"Could not sign in to the mail server after {len(e.args[0])} tries. " + " | ".join(seen)[:500]
+    if isinstance(e, smtplib.SMTPServerDisconnected): return "it hung up without giving a reason"
     if isinstance(e, smtplib.SMTPAuthenticationError):
         return ("The mail server refused the sign-in. Check the address, and use a 16-character "
                 "App Password (not the normal password).")
