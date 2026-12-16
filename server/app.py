@@ -396,21 +396,50 @@ def build_mail(smtp, to, subject, body, reply_to=None):
     m.set_content(body)
     return m
 
+def _mail_connect(smtp, port):
+    """Open one encrypted, logged-out connection to the mail server on `port`."""
+    import smtplib, ssl, socket
+    ctx = ssl.create_default_context()
+    try:                                   # some hosts ship Python without root certificates
+        import certifi; ctx.load_verify_locations(certifi.where())
+    except Exception: pass
+    class V4First(smtplib.SMTP):
+        """Try IPv4 before IPv6: many hosts have no outbound IPv6 at all."""
+        def _get_socket(self, host, port, timeout):
+            err = None
+            found = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+            for fam, kind, proto, _, addr in sorted(found, key=lambda f: f[0] != socket.AF_INET)[:3]:
+                sock = socket.socket(fam, kind, proto)
+                try: sock.settimeout(8); sock.connect(addr); sock.settimeout(timeout); return sock
+                except OSError as e: err = e; sock.close()
+            raise err or OSError("no address found")
+    class V4FirstSSL(smtplib.SMTP_SSL, V4First): pass
+    me = smtp["user"].split("@")[-1] or None      # skip a slow lookup of our own hostname
+    if port == 465:
+        s = V4FirstSSL(smtp["host"], port, local_hostname=me, timeout=20, context=ctx); s.ehlo(); return s
+    s = V4First(smtp["host"], port, local_hostname=me, timeout=20)
+    try:
+        s.ehlo()
+        if s.has_extn("starttls"): s.starttls(context=ctx); s.ehlo()
+        elif smtp["host"] not in ("localhost", "127.0.0.1"):
+            raise RuntimeError("The mail server doesn't offer an encrypted connection")
+        return s
+    except Exception: s.close(); raise
+
 def send_mails(smtp, mails):
     """Send over one encrypted connection. Returns a list of errors (None = sent),
-    so one bad address can't stop the others. Raises if we can't connect/log in."""
-    import smtplib, ssl
-    ctx = ssl.create_default_context()
-    if smtp["port"] == 465:
-        s = smtplib.SMTP_SSL(smtp["host"], 465, timeout=20, context=ctx)
-    else:
-        s = smtplib.SMTP(smtp["host"], smtp["port"], timeout=20)
+    so one bad address can't stop the others. Raises if we can't connect/log in.
+    If the usual port fails we try the other one, and remember the one that works."""
+    import smtplib
+    s, first = None, None
+    for port in (smtp["port"], {587: 465, 465: 587}.get(smtp["port"])):
+        if not port: continue
+        try: s = _mail_connect(smtp, port); smtp["port"] = port; break
+        except Exception as e:
+            print(f"  (mail server {smtp['host']}:{port} failed: {type(e).__name__}: {e})")
+            first = first or e
+    if s is None: raise first
     with s:
-        s.ehlo()
-        if smtp["port"] != 465:
-            if s.has_extn("starttls"): s.starttls(context=ctx); s.ehlo()
-            elif smtp["host"] not in ("localhost", "127.0.0.1"):
-                raise RuntimeError("The mail server doesn't offer an encrypted connection")
         if smtp["pass"]: s.login(smtp["user"], smtp["pass"])
         out = []
         for m in mails:
@@ -420,14 +449,22 @@ def send_mails(smtp, mails):
         return out
 
 def mail_error(e):
-    """Turn a mail failure into something the team can act on."""
-    import smtplib
+    """Turn a mail failure into something the team can act on. (Every smtplib error
+    is also an OSError, so the specific cases have to come first.)"""
+    import smtplib, socket, ssl
     if isinstance(e, smtplib.SMTPAuthenticationError):
         return ("The mail server refused the sign-in. Check the address, and use a 16-character "
                 "App Password (not the normal password).")
     if isinstance(e, smtplib.SMTPRecipientsRefused): return "The mail server refused that recipient address."
-    if isinstance(e, (OSError, smtplib.SMTPServerDisconnected)): return "Could not reach the mail server. Try again in a minute."
-    return one_line(e, 160) or "Could not send"
+    if isinstance(e, smtplib.SMTPResponseException):
+        txt = e.smtp_error.decode("utf-8", "replace") if isinstance(e.smtp_error, bytes) else e.smtp_error
+        return f"The mail server said: {e.smtp_code} {one_line(txt, 180)}"
+    if isinstance(e, ssl.SSLError): return "Secure connection to the mail server failed: " + one_line(e, 120)
+    if isinstance(e, socket.gaierror): return "The mail server's address could not be found."
+    if isinstance(e, (TimeoutError, socket.timeout)) or (isinstance(e, OSError) and e.errno in (101, 110, 111, 113, 60, 61, 65)):
+        return ("The website's host is blocking outgoing email (" + one_line(e, 60) + "). On Render, the Free "
+                "plan blocks it: check the service is on a paid instance type.")
+    return (type(e).__name__ + ": " + one_line(e, 140)).rstrip(": ")
 
 # The booking form is public, so cap guest confirmations: it must not become a
 # way to make the house email strangers. Bookings themselves are never capped.

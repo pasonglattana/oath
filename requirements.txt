@@ -1,3 +1,5 @@
 # Pillow resizes and compresses uploaded photos so pages load fast on mobile.
 # Everything else is the Python standard library. (The site still runs without it.)
 Pillow>=10,<12
+# Trusted root certificates, for the encrypted connection that sends booking emails.
+certifi
