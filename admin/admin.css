@@ -91,7 +91,7 @@ a{color:var(--earth)}
 
 .field{display:flex;flex-direction:column;gap:.35rem}
 .field label{font-size:.74rem;font-variant:small-caps;letter-spacing:.12em;color:var(--soft)}
-.field input[type=text],.field input[type=date],.field input[type=number],.field textarea,.field select{
+.field input[type=text],.field input[type=email],.field input[type=password],.field input[type=date],.field input[type=number],.field textarea,.field select{
   font-family:var(--sans);font-size:16px;padding:.65rem .75rem;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink)}
 .field textarea{min-height:90px;resize:vertical;line-height:1.5}
 .field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--earth)}

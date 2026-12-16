@@ -109,6 +109,7 @@
         { k: 'phone', t: 'readonly', label: 'Phone' },
         { k: 'notes', t: 'readonly', label: 'Note' },
         { k: 'created', t: 'readonly', label: 'Received' },
+        { k: 'mailed', t: 'readonly', label: 'Emails' },
         { k: 'status', t: 'select', label: 'Status', options: [['new', 'New'], ['confirmed', 'Confirmed'], ['cancelled', 'Cancelled']] },
       ],
     },
@@ -177,6 +178,10 @@
       items = data.items || [];
       if (v === 'reservations' || v === 'subscribers') items.reverse();   // newest first
       renderList();
+      if (v === 'reservations') {
+        const m = await api('GET', '/api/admin/email').catch(() => null);
+        if (view === v && m && !m.on) $('#viewSub').textContent = sc.sub + ' Booking emails are off: turn them on in Settings.';
+      }
     } catch (err) { $('#list').innerHTML = `<p class="list-empty">${err.message}</p>`; }
   }
 
@@ -449,7 +454,23 @@
         <div class="field"><label>New password</label><input type="password" id="new" autocomplete="new-password"/></div>
         <button type="submit" class="btn-primary" style="align-self:flex-start">Update password</button>
         <p class="hint" id="pwMsg" style="min-height:1em"></p>
+      </form>
+      <form class="row" id="mailForm" style="cursor:default;flex-direction:column;align-items:stretch;gap:1rem;max-width:460px;padding:1.6rem">
+        <h3 style="font-size:1.3rem">Booking emails</h3>
+        <p class="hint" id="mailState">Checking…</p>
+        <div class="field"><label>Send from</label><input type="email" id="mailUser" placeholder="reservation@oathhouse.co" autocomplete="off"/>
+          <span class="hint">A Gmail or Google Workspace address. Guests see “Oath House” as the sender.</span></div>
+        <div class="field"><label>App Password</label><input type="password" id="mailPass" autocomplete="new-password"/>
+          <span class="hint">16 letters from myaccount.google.com/apppasswords, not the normal password.</span></div>
+        <div class="field"><label>Alert the team at</label><input type="text" id="mailNotify" placeholder="reservation@oathhouse.co" autocomplete="off"/>
+          <span class="hint">Separate several addresses with commas.</span></div>
+        <div style="display:flex;gap:.8rem;flex-wrap:wrap">
+          <button type="submit" class="btn-primary" id="mailSave">Save &amp; send test</button>
+          <button type="button" class="btn-ghost" id="mailOff" hidden>Turn off</button>
+        </div>
+        <p class="hint" id="mailMsg" role="status" style="min-height:1em"></p>
       </form>`;
+    bindMailForm();
     $('#pwForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = $('#pwMsg'); msg.textContent = '';
@@ -458,6 +479,38 @@
         msg.textContent = '✓ Password updated.'; msg.style.color = 'var(--ok)';
         $('#cur').value = ''; $('#new').value = '';
       } catch (err) { msg.textContent = err.message; msg.style.color = 'var(--danger)'; }
+    });
+  }
+
+  // ── booking emails ──
+  function bindMailForm() {
+    const msg = $('#mailMsg');
+    const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? 'var(--ok)' : 'var(--danger)'; };
+    const load = async () => {
+      const m = await api('GET', '/api/admin/email');
+      $('#mailState').textContent = m.on
+        ? `On. Each booking alerts ${m.notify} and confirms to the guest.`
+        : 'Off. Bookings are saved, but nobody gets an email yet.';
+      $('#mailUser').value = m.user; $('#mailNotify').value = m.notify;
+      $('#mailPass').placeholder = m.has_pass ? 'Saved. Leave blank to keep it.' : '';
+      $('#mailOff').hidden = !m.on || m.from_render;
+      if (m.from_render) { $('#mailState').textContent += ' Managed in Render.'; $('#mailSave').disabled = true; }
+    };
+    load().catch(err => { $('#mailState').textContent = err.message; });
+    $('#mailForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const b = $('#mailSave'); b.disabled = true; say('Sending a test email…', true);
+      try {
+        const r = await api('POST', '/api/admin/email', { user: $('#mailUser').value, pass: $('#mailPass').value, notify: $('#mailNotify').value });
+        $('#mailPass').value = ''; await load();
+        say(`✓ Saved. Test email sent to ${r.notify}. Check spam if you don't see it.`, true);
+      } catch (err) { say(err.message, false); }
+      finally { b.disabled = false; }
+    });
+    $('#mailOff').addEventListener('click', async () => {
+      if (!confirm('Turn off booking emails?')) return;
+      try { await api('POST', '/api/admin/email', { off: true }); await load(); say('Booking emails are off.', true); }
+      catch (err) { say(err.message, false); }
     });
   }
 

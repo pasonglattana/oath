@@ -20,7 +20,7 @@ Default admin password: oathhouse  — change it from the admin Settings panel.
 import os, io, re, json, sqlite3, hashlib, hmac, base64, secrets, time, mimetypes, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                       # project root (static site)
@@ -203,6 +203,8 @@ def init_db():
     except Exception: pass
     try: c.execute("ALTER TABLE stories ADD COLUMN gallery TEXT")
     except Exception: pass
+    try: c.execute("ALTER TABLE reservations ADD COLUMN mailed TEXT")
+    except Exception: pass
     # backfill the on-photo captions for the known slots when still empty
     for k, v in {"garden_gather":"The gathering room","garden_hands":"Warmth & texture",
                  "garden_table":"The long table","garden_light":"Morning light",
@@ -364,69 +366,119 @@ def load_config():
 def save_config(cfg):
     with open(CONFIG, "w") as f:
         json.dump(cfg, f, indent=2)
+    try: os.chmod(CONFIG, 0o600)       # holds the password hash and mail password
+    except OSError: pass
 
 def hash_pw(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200000).hex()
 
-def notify_reservation(d):
-    """Email the house when a reservation arrives. Configure via Render env vars:
-       SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_NOTIFY (recipient).
-       (Falls back to a "smtp" block in config.json.) Without it, reservations are
-       still saved and visible in the admin Bookings tab."""
-    cfg_smtp = (CFG or {}).get("smtp") or {}
-    smtp = {
-        "host":   os.environ.get("SMTP_HOST")   or cfg_smtp.get("host"),
-        "port":   os.environ.get("SMTP_PORT")   or cfg_smtp.get("port", 587),
-        "user":   os.environ.get("SMTP_USER")   or cfg_smtp.get("user"),
-        "pass":   os.environ.get("SMTP_PASS")   or cfg_smtp.get("pass"),
-        "notify": os.environ.get("SMTP_NOTIFY") or cfg_smtp.get("notify"),
-    }
-    if not smtp.get("host"):
-        return
-    import smtplib
+# ── booking emails ───────────────────────────────────────────────────────────
+def smtp_settings():
+    """Mail settings: Render env vars win, otherwise what was saved in
+    admin → Settings → Booking emails (config.json)."""
+    saved = (CFG or {}).get("smtp") or {}
+    def pick(env, key, default=""): return os.environ.get(env) or saved.get(key) or default
+    user = pick("SMTP_USER", "user")
+    return {"host": pick("SMTP_HOST", "host"), "port": int(pick("SMTP_PORT", "port", 587)),
+            "user": user, "pass": pick("SMTP_PASS", "pass"), "notify": pick("SMTP_NOTIFY", "notify", user)}
+
+def one_line(v, limit=120):
+    """Guest-typed text, made safe for a subject line or a single row."""
+    return " ".join(str(v or "").split())[:limit]
+
+def build_mail(smtp, to, subject, body, reply_to=None):
     from email.message import EmailMessage
-    body = (f"New reservation request\n\n"
-            f"Name:    {d.get('name','')}\n"
-            f"Experience: {d.get('exp_label','')}\n"
-            f"Date:    {d.get('date','')}   Time: {d.get('time','')}\n"
-            f"Party:   {d.get('party','')}\n"
-            f"Email:   {d.get('email','')}\n"
-            f"Phone:   {d.get('phone','')}\n"
-            f"Note:    {d.get('notes','')}\n")
-    from_addr = smtp.get("user")
-    sender = f"Oath House <{from_addr}>" if from_addr else None   # friendly display name
-    # 1) alert to the house
-    house = EmailMessage()
-    house["Subject"] = f"New reservation — {d.get('name','')}"
-    house["From"] = sender
-    house["To"] = smtp.get("notify") or from_addr
-    house.set_content(body)
-    # 2) confirmation to the guest (if they left an email)
-    guest = None
-    guest_email = (d.get("email") or "").strip()
-    if guest_email:
-        guest = EmailMessage()
-        guest["Subject"] = "Your reservation request — Oath House"
-        guest["From"] = sender
-        if smtp.get("notify"): guest["Reply-To"] = smtp["notify"]
-        guest.set_content(
-            f"Dear {d.get('name','') or 'guest'},\n\n"
-            f"Thank you for your reservation request at Oath House. We've received it "
-            f"and will be in touch shortly to confirm.\n\n"
-            f"  {d.get('exp_label','')}\n"
-            f"  Date: {d.get('date','')}    Time: {d.get('time','')}\n"
-            f"  Party: {d.get('party','')}\n\n"
-            f"If anything changes, just reply to this email or reach us at "
-            f"reservation@oathhouse.co / +856 20 9519 0500.\n\n"
-            f"Warmly,\nOath House\nA House of Rituals · Vientiane\n")
-        guest["To"] = guest_email
-    with smtplib.SMTP(smtp["host"], int(smtp.get("port", 587)), timeout=10) as s:
-        s.starttls()
-        if from_addr: s.login(from_addr, smtp.get("pass", ""))
-        s.send_message(house)
-        if guest:
-            try: s.send_message(guest)
-            except Exception as e: print("  (guest confirmation skipped:", e, ")")
+    from email.utils import formataddr, formatdate, make_msgid
+    m = EmailMessage()
+    m["Subject"], m["From"], m["To"] = subject, formataddr(("Oath House", smtp["user"])), to
+    m["Date"], m["Message-ID"] = formatdate(), make_msgid(domain=smtp["user"].split("@")[-1])
+    if reply_to: m["Reply-To"] = reply_to
+    m.set_content(body)
+    return m
+
+def send_mails(smtp, mails):
+    """Send over one encrypted connection. Returns a list of errors (None = sent),
+    so one bad address can't stop the others. Raises if we can't connect/log in."""
+    import smtplib, ssl
+    ctx = ssl.create_default_context()
+    if smtp["port"] == 465:
+        s = smtplib.SMTP_SSL(smtp["host"], 465, timeout=20, context=ctx)
+    else:
+        s = smtplib.SMTP(smtp["host"], smtp["port"], timeout=20)
+    with s:
+        s.ehlo()
+        if smtp["port"] != 465:
+            if s.has_extn("starttls"): s.starttls(context=ctx); s.ehlo()
+            elif smtp["host"] not in ("localhost", "127.0.0.1"):
+                raise RuntimeError("The mail server doesn't offer an encrypted connection")
+        if smtp["pass"]: s.login(smtp["user"], smtp["pass"])
+        out = []
+        for m in mails:
+            try: s.send_message(m); out.append(None)
+            except smtplib.SMTPServerDisconnected: raise
+            except Exception as e: out.append(e)
+        return out
+
+def mail_error(e):
+    """Turn a mail failure into something the team can act on."""
+    import smtplib
+    if isinstance(e, smtplib.SMTPAuthenticationError):
+        return ("The mail server refused the sign-in. Check the address, and use a 16-character "
+                "App Password (not the normal password).")
+    if isinstance(e, smtplib.SMTPRecipientsRefused): return "The mail server refused that recipient address."
+    if isinstance(e, (OSError, smtplib.SMTPServerDisconnected)): return "Could not reach the mail server. Try again in a minute."
+    return one_line(e, 160) or "Could not send"
+
+# The booking form is public, so cap guest confirmations: it must not become a
+# way to make the house email strangers. Bookings themselves are never capped.
+_guest_sent, _guest_lock = [], threading.Lock()
+def may_email_guest(addr):
+    now, addr = time.time(), addr.lower()
+    with _guest_lock:
+        _guest_sent[:] = [(t, a) for t, a in _guest_sent if now - t < 3600]
+        if len(_guest_sent) >= 60 or sum(a == addr for _, a in _guest_sent) >= 3: return False
+        _guest_sent.append((now, addr)); return True
+
+def notify_reservation(rid, d):
+    """Email the house an alert and the guest a confirmation, then note the result
+    on the booking so the team can see it in admin → Bookings."""
+    smtp = smtp_settings()
+    if not smtp["host"] or not smtp["user"]:
+        status = "Not sent — booking emails aren't set up (Settings)"
+    else:
+        try:
+            name, what = one_line(d.get("name"), 60), one_line(d.get("exp_label"), 80)
+            when = " · ".join(x for x in (one_line(d.get("date"), 20), one_line(d.get("time"), 20)) if x)
+            party, guest = one_line(d.get("party"), 60), one_line(d.get("email"))
+            house_body = (f"New reservation request (#{rid})\n\n"
+                f"Guest:       {name}\nExperience:  {what}\nWhen:        {when}\nParty:       {party}\n"
+                f"Email:       {guest}\nPhone:       {one_line(d.get('phone'), 40)}\n"
+                f"Note:        {str(d.get('notes') or '').strip()[:1500]}\n\n"
+                f"Reply to this email to write to the guest.\n"
+                f"Manage it in the admin: https://oathhouse.co/admin\n")
+            ok_addr = re.fullmatch(r"[^@\s<>,;\"]+@[^@\s<>,;\"]+\.[^@\s<>,;\"]+", guest)
+            hello = "guest" if re.search(r"://|www\.", name) else name
+            guest_body = (f"Dear {hello},\n\n"
+                f"Thank you for your reservation request at Oath House. We have received it and "
+                f"will write to you shortly to confirm.\n\n"
+                f"    {what}\n    {when}\n    {party}\n\n"
+                f"If anything changes, simply reply to this email or call +856 20 9519 0500.\n\n"
+                f"Warmly,\nOath House\nBan Wat Chan, Chanthabouly, Vientiane\nhttps://oathhouse.co\n")
+            mails = [build_mail(smtp, smtp["notify"], f"New reservation: {name}, {when}", house_body, guest if ok_addr else None)]
+            send_guest = bool(ok_addr) and may_email_guest(guest)
+            if send_guest:
+                mails.append(build_mail(smtp, guest, "Your reservation request at Oath House", guest_body, smtp["notify"]))
+            res = send_mails(smtp, mails)
+            team = "Team: sent" if res[0] is None else "Team: failed (" + mail_error(res[0]) + ")"
+            if not send_guest: g = "Guest: not sent" + ("" if ok_addr else " (invalid address)")
+            else: g = "Guest: sent" if res[1] is None else "Guest: failed (" + mail_error(res[1]) + ")"
+            status = team + " · " + g
+        except Exception as e:
+            status = "Not sent — " + mail_error(e)
+    if "sent —" in status or "failed" in status: print("  (booking email:", status, ")")
+    c = db()
+    try: c.execute("UPDATE reservations SET mailed=? WHERE id=?", (status, rid)); c.commit()
+    finally: c.close()
 
 def make_token(secret):
     exp = int(time.time()) + SESSION_HOURS*3600
@@ -481,6 +533,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/instructors":  return self.api_instructors()
         if path.startswith("/api/story/"): return self.api_story(path)
         if path == "/api/session":      return self.send_json({"authed": self.authed()})
+        if path == "/api/admin/email": return self.api_email_get()
         if path.startswith("/api/admin/"): return self.api_admin("GET", path)
         return self.serve_static(path)
 
@@ -492,6 +545,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/subscribe": return self.api_subscribe()
         if path == "/api/admin/password": return self.api_password()
         if path == "/api/admin/upload": return self.api_upload()
+        if path == "/api/admin/email": return self.api_email_save()
         if path.startswith("/api/admin/"): return self.api_admin("POST", path)
         self.send_json({"error":"not found"}, 404)
 
@@ -530,6 +584,40 @@ class Handler(BaseHTTPRequestHandler):
         save_config(CFG)
         return self.send_json({"ok": True})
 
+    # -- booking email settings (the password is never sent back to the browser) --
+    def api_email_get(self):
+        if not self.authed(): return self.send_json({"error":"unauthorised"}, 401)
+        m = smtp_settings()
+        return self.send_json({"on": bool(m["host"] and m["user"]), "user": m["user"], "notify": m["notify"],
+                               "has_pass": bool(m["pass"]), "from_render": bool(os.environ.get("SMTP_HOST"))})
+
+    def api_email_save(self):
+        """Try the settings with a real test email first; keep them only if it works."""
+        if not self.authed(): return self.send_json({"error":"unauthorised"}, 401)
+        if os.environ.get("SMTP_HOST"):
+            return self.send_json({"error":"Email is set by Render environment variables. Change it there."}, 400)
+        d = self.read_json()
+        if d.get("off"):
+            CFG.pop("smtp", None); save_config(CFG)
+            return self.send_json({"ok": True})
+        old = CFG.get("smtp") or {}
+        user, notify = one_line(d.get("user")), one_line(d.get("notify"), 400)
+        pw = re.sub(r"\s", "", d.get("pass") or "")             # Google shows App Passwords with spaces
+        if not pw and user == old.get("user"): pw = old.get("pass", "")
+        if "@" not in user or not pw:
+            return self.send_json({"error":"Enter the sending address and its App Password"}, 400)
+        smtp = {"host": one_line(d.get("host")) or "smtp.gmail.com", "port": int(d.get("port") or 587),
+                "user": user, "pass": pw, "notify": notify or user}
+        try:
+            err = send_mails(smtp, [build_mail(smtp, smtp["notify"], "Oath House booking emails are on",
+                "This is a test from your website admin.\n\nFrom now on this address gets an alert for every new "
+                "reservation, and the guest gets a confirmation.\n")])[0]
+            if err: raise err
+        except Exception as e:
+            return self.send_json({"error": mail_error(e)}, 400)
+        CFG["smtp"] = smtp; save_config(CFG)
+        return self.send_json({"ok": True, "notify": smtp["notify"]})
+
     # -- public reservation request --
     def api_reserve(self):
         d = self.read_json()
@@ -545,8 +633,8 @@ class Handler(BaseHTTPRequestHandler):
              name, email, (d.get("phone") or "").strip(), (d.get("notes") or "").strip(),
              time.strftime("%Y-%m-%d %H:%M")))
         c.commit(); rid = cur.lastrowid; c.close()
-        try: notify_reservation(d)
-        except Exception as e: print("  (reservation email skipped:", e, ")")
+        # in the background: the guest shouldn't wait on the mail server
+        threading.Thread(target=notify_reservation, args=(rid, d), daemon=True).start()
         return self.send_json({"ok": True, "ref": rid})
 
     # -- newsletter signup (public) --
@@ -738,6 +826,10 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError: want = 1600
                 target = optimised_variant(target, max(1, want)) or target
         else:
+            rel = os.path.normpath(unquote(path).lstrip("/")).lower()
+            if rel.startswith((".", "server" + os.sep)) or rel == "server" or os.sep + "." in rel \
+               or rel in ("render.yaml", "requirements.txt") or rel.endswith((".py", ".md", ".db")):
+                return self.send_json({"error":"not found"}, 404)
             target = safe_join(ROOT, path.lstrip("/"))
         if target and os.path.isdir(target):
             target = os.path.join(target, "index.html")
